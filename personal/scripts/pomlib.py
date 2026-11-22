@@ -78,12 +78,18 @@ def read_log():
         return list(reader)
 
 
-def last_project_and_task(fallback_project="MSC", fallback_task="unspecified"):
-    """The project and task of the last logged pom, to continue the same task."""
+def last_project(fallback="MSC"):
+    """The project of the last logged pom."""
     rows = read_log()
-    if not rows:
-        return fallback_project, fallback_task
-    return rows[-1]["project"], rows[-1]["task"]
+    return rows[-1]["project"] if rows else fallback
+
+
+def last_task(project, fallback="unspecified"):
+    """The task of the last logged pom for project, to continue the same task."""
+    for row in reversed(read_log()):
+        if row["project"] == project:
+            return row["task"]
+    return fallback
 
 
 # ---------- goals ----------

@@ -31,7 +31,7 @@ from datetime import datetime, timedelta
 from pomlib import (
     GOALS_PATH, GOOD, GREAT, LOG_PATH, MISSED, OFF, PROJECT_MAX_LEN, STRETCH,
     TIER_LIMITS, TIER_NAMES, WEEKDAYS,
-    add_goal, colour_for, daily_poms, format_days, goal_for, last_project_and_task,
+    add_goal, colour_for, daily_poms, format_days, goal_for, last_project, last_task,
     log_session, over_limits,
     parse_days, read_goals, read_log, streaks, tier_for, tier_grid, todays_progress,
     weekday_totals,
@@ -425,9 +425,8 @@ def do_one_pom(project, task, iteration_label=""):
 
 def run_manual():
     print("=== pommer (manual entry) ===")
-    last_project, last_task = last_project_and_task()
-    project = ask_project(default=last_project)
-    task = ask_text("Task", default=last_task)
+    project = ask_project(default=last_project())
+    task = ask_text("Task", default=last_task(project))
     pom_minutes = ask_choice("Pom length (minutes)", [25, 50], default=25)
     break_minutes = 5 if pom_minutes == 25 else 10
 
@@ -493,9 +492,8 @@ def run_goal():
 
 def run_pom():
     print("=== pommer ===")
-    last_project, last_task = last_project_and_task()
-    project = ask_project(default=last_project)
-    task = ask_text("Task", default=last_task)
+    project = ask_project(default=last_project())
+    task = ask_text("Task", default=last_task(project))
     do_one_pom(project, task)
     print_after_pom()
 
@@ -504,13 +502,13 @@ def run_repeats(count):
     """count == 0 means run indefinitely until Ctrl+C. No summary is shown between
     poms — only once at the end, or immediately if interrupted."""
     print("=== pommer (repeat mode) ===")
-    project, task = last_project_and_task()
+    project = last_project()
 
     completed = 0
     try:
         while count == 0 or completed < count:
             project = ask_project(default=project)
-            task = ask_text("Task", default=task)
+            task = ask_text("Task", default=last_task(project))
             label = f" ({completed + 1}/{count})" if count else f" (#{completed + 1})"
             interrupted = do_one_pom(project, task, iteration_label=label)
             completed += 1
