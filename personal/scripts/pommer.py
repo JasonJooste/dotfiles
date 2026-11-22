@@ -33,7 +33,8 @@ from pomlib import (
     TIER_LIMITS, TIER_NAMES, WEEKDAYS,
     add_goal, colour_for, daily_poms, format_days, goal_for, last_project_and_task,
     log_session, over_limits,
-    parse_days, read_goals, read_log, streaks, tier_grid, todays_progress, weekday_totals,
+    parse_days, read_goals, read_log, streaks, tier_for, tier_grid, todays_progress,
+    weekday_totals,
 )
 
 RESET = "\033[0m"
@@ -178,10 +179,11 @@ def project_label(code):
     return f"{BOLD}\033[{colour_for(code)}m{code:<{PROJECT_MAX_LEN}}{RESET}"
 
 
-def hits(tiers):
-    """Days at good or better out of the settled planned days, e.g. '3/5'."""
+def hits(tiers, pending=False):
+    """Days at good or better out of the settled planned days, e.g. '3/5'.
+    pending counts today as planned when good isn't reached yet."""
     planned = [t for t in tiers if t not in (None, OFF)]
-    return f"{DIM}{sum(t >= GOOD for t in planned)}/{len(planned)}{RESET}"
+    return f"{DIM}{sum(t >= GOOD for t in planned)}/{len(planned) + pending}{RESET}"
 
 
 def print_goal_week(days, title):
@@ -195,13 +197,17 @@ def print_goal_week(days, title):
     width = PROJECT_MAX_LEN + 2 + 4 * len(days) + 12
     print(f"\n{heading(title, width)}\n")
     print(" " * (PROJECT_MAX_LEN + 2) + "".join(f"{d.strftime('%a'):^4}" for d in days))
+    any_pending = False
     for project, tiers in grid.items():
+        # today is planned but good isn't reached yet
+        pending = today in days and tier_for(goals, poms, project, today) == MISSED
+        any_pending |= pending
         cells = "".join(f" {tier_glyph(t)}  " for t in tiers)
         streak = streaks(goals, poms, project, today)[0]
         fire = f"  🔥 {streak}" if streak else ""
-        print(f"{project_label(project)}  {cells}  {hits(tiers)}{fire}")
+        print(f"{project_label(project)}  {cells}  {hits(tiers, pending)}{fire}")
     settled = [t for tiers in grid.values() for t in tiers if t not in (None, OFF)]
-    if days[-1] <= today and settled and MISSED not in settled:
+    if days[-1] <= today and settled and MISSED not in settled and not any_pending:
         print(f"\n{banner('*:・゚✧ PERFECT WEEK ✧゚・:*', width)}")
 
 
@@ -210,7 +216,9 @@ def print_goal_month(today):
     first = today.replace(day=1)
     days = [first + timedelta(days=i)
             for i in range(calendar.monthrange(today.year, today.month)[1])]
-    grid = tier_grid(read_goals(), daily_poms(read_log()), days, today)
+    goals = read_goals()
+    poms = daily_poms(read_log())
+    grid = tier_grid(goals, poms, days, today)
     if not grid:
         return
 
@@ -221,8 +229,10 @@ def print_goal_month(today):
     print(f"\n{heading(f'★ {calendar.month_name[today.month].upper()} ★', width)}\n")
     print(" " * (PROJECT_MAX_LEN + 2) + "".join(f"{gap(d)}{d.strftime('%a')[0]}" for d in days))
     for project, tiers in grid.items():
+        # today is planned but good isn't reached yet
+        pending = tier_for(goals, poms, project, today) == MISSED
         cells = "".join(gap(d) + tier_glyph(t) for d, t in zip(days, tiers))
-        print(f"{project_label(project)}  {cells}  {hits(tiers)}")
+        print(f"{project_label(project)}  {cells}  {hits(tiers, pending)}")
 
 
 def print_after_pom():
