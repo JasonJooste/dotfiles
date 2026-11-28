@@ -21,6 +21,8 @@ vim.pack.add({
     'https://github.com/dhruvasagar/vim-table-mode',
   }, { confirm = false })
 EOF
+" NERD commenter: add a space after comment delimiters
+let g:NERDSpaceDelims = 1
 " Allow project-level settings overrides
 set exrc
 " Leap remapping of s S gs and text objects (this fork has no
